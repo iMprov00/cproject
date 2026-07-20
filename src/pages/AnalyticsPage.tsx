@@ -52,6 +52,7 @@ export const AnalyticsPage = () => {
     records,
     pausedDays,
     listRangeDayKeys(range),
+    viewProfile.dailyGoalMinutes,
   );
   const commitments = state.commitments.filter(
     (item) => item.profileId === viewProfileId,

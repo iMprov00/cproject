@@ -1,6 +1,12 @@
 import { motion, useReducedMotion } from "motion/react";
-import { Gauge, Timer } from "lucide-react";
+import { Gauge, Pause, Play, Timer } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { WorkSession } from "../types";
 import { clamp, formatMinutes } from "../utils";
+import {
+  formatSessionClock,
+  sessionElapsedMs,
+} from "../work-session";
 
 interface WeeklyFocusCardProps {
   direction: string;
@@ -9,7 +15,11 @@ interface WeeklyFocusCardProps {
   totalCommitments: number;
   plannedMinutes: number;
   actualMinutes: number;
-  onContinue?: () => void;
+  dailyGoalMinutes: number;
+  workSession: WorkSession;
+  onStartWork: () => void;
+  onOpenPause: () => void;
+  onResumeWork: () => void;
 }
 
 export const WeeklyFocusCard = ({
@@ -19,15 +29,29 @@ export const WeeklyFocusCard = ({
   totalCommitments,
   plannedMinutes,
   actualMinutes,
-  onContinue,
+  dailyGoalMinutes,
+  workSession,
+  onStartWork,
+  onOpenPause,
+  onResumeWork,
 }: WeeklyFocusCardProps) => {
   const shouldReduceMotion = useReducedMotion();
-  const progress = clamp(completedCommitments / totalCommitments, 0, 1);
+  const progress = clamp(completedCommitments / Math.max(totalCommitments, 1), 0, 1);
   const circleLength = 2 * Math.PI * 42;
   const paceLabel =
     actualMinutes <= plannedMinutes
       ? "В темпе недели"
       : "Нужна корректировка нагрузки";
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (workSession.status !== "active") return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [workSession.status, workSession.startedAt]);
+
+  const elapsedLabel = formatSessionClock(sessionElapsedMs(workSession, nowMs));
+  const dayMet = actualMinutes >= dailyGoalMinutes;
 
   return (
     <section className="relative overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[var(--card-shadow)]">
@@ -72,22 +96,61 @@ export const WeeklyFocusCard = ({
           </p>
           <p className="flex items-center gap-2 text-sm text-[var(--muted)]">
             <Timer size={15} />
-            План: {formatMinutes(plannedMinutes)} · Факт: {formatMinutes(actualMinutes)}
+            План: {formatMinutes(plannedMinutes)} · Факт:{" "}
+            {formatMinutes(actualMinutes)}
           </p>
           <p className="flex items-center gap-2 text-sm text-[var(--muted)]">
             <Gauge size={15} />
             {paceLabel}
           </p>
+          <p className="text-sm text-[var(--muted)]">
+            День засчитывается от {formatMinutes(dailyGoalMinutes)}
+            {dayMet ? " — уже есть" : ""}
+          </p>
+          {workSession.status !== "idle" ? (
+            <p className="font-mono text-lg text-[var(--text)]">{elapsedLabel}</p>
+          ) : null}
         </div>
       </div>
-      <motion.button
-        type="button"
-        onClick={onContinue}
-        whileTap={shouldReduceMotion ? undefined : { scale: 0.985, y: 1 }}
-        className="mt-6 min-h-11 rounded-xl bg-[var(--accent)] px-4 text-sm font-medium text-[#06231d] shadow-lg shadow-[var(--accent-soft)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-      >
-        Продолжить работу
-      </motion.button>
+
+      {workSession.status === "active" ? (
+        <motion.button
+          type="button"
+          onClick={onOpenPause}
+          whileTap={shouldReduceMotion ? undefined : { scale: 0.985, y: 1 }}
+          className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 text-sm font-medium text-[var(--text)]"
+        >
+          <Pause size={15} /> Пауза
+        </motion.button>
+      ) : workSession.status === "paused" ? (
+        <div className="mt-6 flex flex-wrap gap-2">
+          <motion.button
+            type="button"
+            onClick={onResumeWork}
+            whileTap={shouldReduceMotion ? undefined : { scale: 0.985, y: 1 }}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-medium text-[#06231d]"
+          >
+            <Play size={15} /> Продолжить
+          </motion.button>
+          <motion.button
+            type="button"
+            onClick={onOpenPause}
+            whileTap={shouldReduceMotion ? undefined : { scale: 0.985, y: 1 }}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 text-sm font-medium text-[var(--text)]"
+          >
+            <Pause size={15} /> Пауза на день
+          </motion.button>
+        </div>
+      ) : (
+        <motion.button
+          type="button"
+          onClick={onStartWork}
+          whileTap={shouldReduceMotion ? undefined : { scale: 0.985, y: 1 }}
+          className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-medium text-[#06231d] shadow-lg shadow-[var(--accent-soft)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+        >
+          <Play size={15} /> Начать работу
+        </motion.button>
+      )}
     </section>
   );
 };

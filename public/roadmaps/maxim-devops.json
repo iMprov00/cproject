@@ -1,0 +1,265 @@
+{
+  "schemaVersion": 1,
+  "id": "roadmap-maxim-devops-practice",
+  "ownerId": "maxim",
+  "title": "DevOps через практику",
+  "profession": "DevOps Engineer",
+  "description": "Минимум теории для старта. Глубже — только когда задача на работе упирается. Каждый этап закрывается артефактом на реальном сервере, а не просмотром курса.",
+  "status": "active",
+  "createdAt": "2026-07-20T07:15:34.474Z",
+  "updatedAt": "2026-07-20T07:15:34.474Z",
+  "stages": [
+    {
+      "id": "devops-git",
+      "title": "Git — рабочая база",
+      "goal": "Хранить конфиги и заметки в репозитории, не зубрить все команды заранее.",
+      "completionCriteria": "Есть рабочий репозиторий: коммиты, ветка, push, короткий README.",
+      "status": "current",
+      "order": 0,
+      "minimumMinutes": 360,
+      "actions": [
+        {
+          "id": "devops-git-action-0",
+          "title": "Завести репозиторий под инфру/конспекты",
+          "description": "Git init/clone, remote, первый push. Достаточно 5 команд: add, commit, push, pull, status.",
+          "minimumMinutes": 60,
+          "completed": false
+        },
+        {
+          "id": "devops-git-action-1",
+          "title": "Вести изменения конфигов через коммиты",
+          "description": "Любой nginx/unit/скрипт — через git. Ветки и merge — когда реально понадобятся.",
+          "minimumMinutes": 120,
+          "completed": false
+        },
+        {
+          "id": "devops-git-action-2",
+          "title": "README «как поднять / куда смотреть»",
+          "description": "Коротко: что лежит в репо, как зайти на сервер, куда класть секреты (не в git).",
+          "minimumMinutes": 90,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "devops-linux",
+      "title": "Linux на рабочих серверах",
+      "goal": "Уверенно жить в терминале на боевых/тестовых машинах: найти процесс, починить сервис, не ломать вход.",
+      "completionCriteria": "На тестовом сервере: SSH по ключу, firewall, свой systemd-юнит, умеешь читать top/logs.",
+      "status": "next",
+      "order": 1,
+      "minimumMinutes": 720,
+      "actions": [
+        {
+          "id": "devops-linux-action-0",
+          "title": "Закрыть базовый доступ к серверу",
+          "description": "Пользователь, sudo, SSH-ключи, запрет root/пароля, ufw/iptables. Практика на тестовой VM.",
+          "minimumMinutes": 120,
+          "completed": false
+        },
+        {
+          "id": "devops-linux-action-1",
+          "title": "Починить «что-то упало» руками",
+          "description": "systemctl status/logs, journalctl, ps/htop, kill/restart. Глубже (cgroups, OOM) — когда встретится.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "devops-linux-action-2",
+          "title": "Поднять сервис через systemd",
+          "description": "Любой скрипт/бинарник → unit: автозапуск, Restart=, лимит памяти. Проверить kill -9 → поднялся сам.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "devops-linux-action-3",
+          "title": "Развернуть приложение без Docker",
+          "description": "Frontend/backend/БД руками на Linux. Каждую непонятную вещь разбирать по ходу, не курсом заранее.",
+          "minimumMinutes": 240,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "devops-docker",
+      "title": "Docker: упаковать то, что уже крутится",
+      "goal": "Перенести рабочее приложение в контейнеры и открыть через Nginx — на том же стенде, где уже практикуешь.",
+      "completionCriteria": "docker compose up поднимает стек; снаружи доступ через Nginx; конфиги и compose в git.",
+      "status": "planned",
+      "order": 2,
+      "minimumMinutes": 780,
+      "actions": [
+        {
+          "id": "devops-docker-action-0",
+          "title": "Dockerfile под своё приложение",
+          "description": "FROM/RUN/COPY/CMD. Multi-stage и «идеальный» образ — только если образ реально раздулся.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "devops-docker-action-1",
+          "title": "Compose: app + БД (+ кэш по желанию)",
+          "description": "Одна команда поднимает связку. Volumes для данных, сеть между сервисами.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "devops-docker-action-2",
+          "title": "Nginx reverse proxy с bind-mount конфига",
+          "description": "Не просто docker run nginx — свой nginx.conf, статика/прокси, порты.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "devops-docker-action-3",
+          "title": "Сломать и починить контейнер",
+          "description": "logs, exec, restart, health. Понять bridge vs host когда упрёшься в сеть.",
+          "minimumMinutes": 120,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "devops-cicd",
+      "title": "CI/CD: доставка без ручного SSH-ритуала",
+      "goal": "Автоматизировать то, что уже умеешь руками: собрать образ → проверить → выкатить на сервер.",
+      "completionCriteria": "В GitLab CI (или аналоге) есть pipeline build → test → deploy на тестовый сервер.",
+      "status": "planned",
+      "order": 3,
+      "minimumMinutes": 720,
+      "actions": [
+        {
+          "id": "devops-cicd-action-0",
+          "title": "Минимальный .gitlab-ci.yml",
+          "description": "Три стадии: build образа, lint/test, deploy по SSH. Секреты — в CI Variables, не в репо.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "devops-cicd-action-1",
+          "title": "Деплой на тестовый сервер из pipeline",
+          "description": "Push → обновлённый контейнер на стенде. Manual для prod, если появится prod.",
+          "minimumMinutes": 240,
+          "completed": false
+        },
+        {
+          "id": "devops-cicd-action-2",
+          "title": "Описать «как устроен пайплайн» в README",
+          "description": "Что запускается когда, куда деплоится, как откатить руками если CI лежит.",
+          "minimumMinutes": 90,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "devops-ansible",
+      "title": "Ansible: повторить руками написанное",
+      "goal": "Автоматизировать настройку серверов, которую уже делал вручную (SSH, пакеты, nginx, юниты).",
+      "completionCriteria": "Playbook/роль поднимает тестовый хост до известного состояния идемпотентно.",
+      "status": "planned",
+      "order": 4,
+      "minimumMinutes": 480,
+      "actions": [
+        {
+          "id": "devops-ansible-action-0",
+          "title": "Inventory + ad-hoc на своих хостах",
+          "description": "Список серверов, ping/setup по SSH. Без агентов — как в реальной работе.",
+          "minimumMinutes": 90,
+          "completed": false
+        },
+        {
+          "id": "devops-ansible-action-1",
+          "title": "Playbook «базовый сервер»",
+          "description": "Пользователь, пакеты, firewall, что уже настраивал руками. Второй прогон ничего не ломает.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "devops-ansible-action-2",
+          "title": "Роль под nginx или свой сервис",
+          "description": "Роль с templates/handlers. Vault — когда появятся секреты, которые нельзя в git.",
+          "minimumMinutes": 150,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "devops-k8s",
+      "title": "Kubernetes — когда фундамент уже есть",
+      "goal": "Не учить «весь кубер» заранее. Локальный кластер + задеплоить своё приложение манифестами, потом Helm.",
+      "completionCriteria": "Приложение из предыдущих этапов крутится в Minikube/Kind: Deployment + Service, умеешь смотреть pods/logs.",
+      "status": "planned",
+      "order": 5,
+      "minimumMinutes": 900,
+      "actions": [
+        {
+          "id": "devops-k8s-action-0",
+          "title": "Поднял локальный кластер",
+          "description": "Minikube / Kind / k3d. kubectl get nodes работает. Архитектуру — по мере вопросов.",
+          "minimumMinutes": 120,
+          "completed": false
+        },
+        {
+          "id": "devops-k8s-action-1",
+          "title": "Манифесты руками: Deployment + Service",
+          "description": "Без Helm сначала. Rolling update, откат, scale. Probes — когда увидишь «под жив, а трафик нет».",
+          "minimumMinutes": 240,
+          "completed": false
+        },
+        {
+          "id": "devops-k8s-action-2",
+          "title": "Helm chart со своими values",
+          "description": "replicas, image tag, limits. values-dev / values-prod если нужны два окружения.",
+          "minimumMinutes": 240,
+          "completed": false
+        },
+        {
+          "id": "devops-k8s-action-3",
+          "title": "Сломать readiness/liveness и понять разницу",
+          "description": "Практика траблшутинга > чтение про CNI заранее.",
+          "minimumMinutes": 120,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "devops-ops",
+      "title": "Прод-гигиена по мере нужды",
+      "goal": "Мониторинг, логи, бэкапы, облако, Terraform — подключать, когда на работе появляется конкретная дыра.",
+      "completionCriteria": "На стенде есть хотя бы один стек наблюдаемости И понятный бэкап/восстановление того, что критично.",
+      "status": "planned",
+      "order": 6,
+      "minimumMinutes": 600,
+      "actions": [
+        {
+          "id": "devops-ops-action-0",
+          "title": "Prometheus + Grafana на compose/стенде",
+          "description": "Метрики ноды/контейнера, один дашборд. Alertmanager — когда появятся реальные алерты.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "devops-ops-action-1",
+          "title": "Логи: Loki или ELK — поднять и потыкать",
+          "description": "Достаточно знать, откуда логи берутся и как найти ошибку. Глубже — на проде.",
+          "minimumMinutes": 120,
+          "completed": false
+        },
+        {
+          "id": "devops-ops-action-2",
+          "title": "Бэкап и восстановление БД/томов",
+          "description": "Сделать dump, удалить, восстановить. Репликация — когда задача потребует.",
+          "minimumMinutes": 150,
+          "completed": false
+        },
+        {
+          "id": "devops-ops-action-3",
+          "title": "Одна облачная/IaC задача из работы",
+          "description": "VM в облаке, S3, Terraform или Vault — только то, что реально нужно проекту сейчас.",
+          "minimumMinutes": 150,
+          "completed": false
+        }
+      ]
+    }
+  ]
+}

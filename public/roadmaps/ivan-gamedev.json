@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "id": "roadmap-ivan-gamedev",
+  "ownerId": "ivan",
+  "title": "GameDev: от прототипа к портфолио",
+  "profession": "Game Developer",
+  "description": "Делать играбельные куски, а не учить всё подряд. Каждый этап — то, что можно запустить и показать.",
+  "status": "active",
+  "createdAt": "2026-07-20T07:15:34.474Z",
+  "updatedAt": "2026-07-20T07:15:34.474Z",
+  "stages": [
+    {
+      "id": "game-csharp",
+      "title": "C# — минимум для игры",
+      "goal": "Писать и править код прототипа без копирования вслепую.",
+      "completionCriteria": "Есть небольшой проект на C#, который собирается и делает что-то игровое.",
+      "status": "current",
+      "order": 0,
+      "minimumMinutes": 600,
+      "actions": [
+        {
+          "id": "game-csharp-action-0",
+          "title": "Типы, условия, циклы на задаче из прототипа",
+          "description": "Не учебник целиком — только то, что нужно текущей фиче.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "game-csharp-action-1",
+          "title": "Классы и состояние игровых объектов",
+          "description": "Игрок, враг, счёт — как сущности с полями и методами.",
+          "minimumMinutes": 210,
+          "completed": false
+        },
+        {
+          "id": "game-csharp-action-2",
+          "title": "Собрать мини-сцену и запустить",
+          "description": "Критерий: сцена открывается и реагирует на ввод.",
+          "minimumMinutes": 210,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "game-loop",
+      "title": "Игровой цикл",
+      "goal": "От старта партии до победы или поражения без «дыр» в логике.",
+      "completionCriteria": "Можно сыграть несколько партий подряд с перезапуском.",
+      "status": "next",
+      "order": 1,
+      "minimumMinutes": 720,
+      "actions": [
+        {
+          "id": "game-loop-action-0",
+          "title": "Состояния: меню → игра → итог",
+          "description": "Чёткий переход между экранами/режимами.",
+          "minimumMinutes": 240,
+          "completed": false
+        },
+        {
+          "id": "game-loop-action-1",
+          "title": "Победа и поражение",
+          "description": "Условия конца партии понятны игроку.",
+          "minimumMinutes": 240,
+          "completed": false
+        },
+        {
+          "id": "game-loop-action-2",
+          "title": "Перезапуск партии",
+          "description": "Новая партия без перезапуска всего приложения.",
+          "minimumMinutes": 240,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "game-ui",
+      "title": "UI и сохранения",
+      "goal": "Игрок видит счёт/статус и может вернуться к лучшему результату.",
+      "completionCriteria": "Лучший результат сохраняется между запусками.",
+      "status": "planned",
+      "order": 2,
+      "minimumMinutes": 540,
+      "actions": [
+        {
+          "id": "game-ui-action-0",
+          "title": "HUD: счёт и статус",
+          "description": "Минимум текста на экране во время игры.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "game-ui-action-1",
+          "title": "Меню старта/паузы",
+          "description": "Старт и выход без консольных костылей.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "game-ui-action-2",
+          "title": "Сохранение рекорда",
+          "description": "Файл или PlayerPrefs — что проще для движка.",
+          "minimumMinutes": 180,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "game-test",
+      "title": "Playtest и полировка",
+      "goal": "Чужой человек проходит прототип без твоих пояснений.",
+      "completionCriteria": "Три playtest с заметками и правками по обратной связи.",
+      "status": "planned",
+      "order": 3,
+      "minimumMinutes": 600,
+      "actions": [
+        {
+          "id": "game-test-action-0",
+          "title": "Список вопросов для тестировщика",
+          "description": "Где застрял, что непонятно, что бесит.",
+          "minimumMinutes": 120,
+          "completed": false
+        },
+        {
+          "id": "game-test-action-1",
+          "title": "Три сессии playtest",
+          "description": "Разные люди, короткие сессии.",
+          "minimumMinutes": 240,
+          "completed": false
+        },
+        {
+          "id": "game-test-action-2",
+          "title": "Правки по топ-проблемам",
+          "description": "Не полировать всё — только блокеры.",
+          "minimumMinutes": 240,
+          "completed": false
+        }
+      ]
+    },
+    {
+      "id": "game-publish",
+      "title": "Публикация и портфолио",
+      "goal": "Сборка и страница, куда можно скинуть ссылку.",
+      "completionCriteria": "Сборка опубликована, в портфолио есть описание решений.",
+      "status": "planned",
+      "order": 4,
+      "minimumMinutes": 540,
+      "actions": [
+        {
+          "id": "game-publish-action-0",
+          "title": "Release build",
+          "description": "Сборка без отладочного мусора.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "game-publish-action-1",
+          "title": "Страница проекта",
+          "description": "Скрин/гиф, как играть, что сделал сам.",
+          "minimumMinutes": 180,
+          "completed": false
+        },
+        {
+          "id": "game-publish-action-2",
+          "title": "Короткое описание решений",
+          "description": "Что сломалось и как починил — для собеседников.",
+          "minimumMinutes": 180,
+          "completed": false
+        }
+      ]
+    }
+  ]
+}

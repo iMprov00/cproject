@@ -26,8 +26,11 @@ import type {
   ProfileId,
   ProgressPause,
   RoadmapDocument,
+  TaskEvidence,
+  TodayAction,
   WeeklyReview,
 } from "../types";
+import { idleWorkSession, sessionElapsedMs } from "../work-session";
 
 interface DashboardContextValue {
   state: DashboardState;
@@ -39,7 +42,16 @@ interface DashboardContextValue {
   toggleTheme: () => void;
   setAvatar: (avatarUrl: string | null) => void;
   updateNotifications: (patch: Partial<NotificationSettings>) => void;
-  toggleAction: (actionId: string) => boolean;
+  updateDailyGoalMinutes: (minutes: number) => void;
+  startWork: () => { createdActions: number };
+  pauseWorkSession: () => void;
+  resumeWork: () => void;
+  pauseWorkDay: (reason: string) => void;
+  completeAction: (
+    actionId: string,
+    evidence: { comment: string; screenshotDataUrl: string | null },
+  ) => boolean;
+  uncompleteAction: (actionId: string) => void;
   sendMessage: (body: string) => Message;
   markMessagesRead: () => void;
   proposeCall: (startsAt: string, note: string) => CallProposal;
@@ -66,6 +78,85 @@ const makeId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+const todayKey = () => format(new Date(), "yyyy-MM-dd");
+
+const addFocusMinutes = (
+  activity: DashboardState["activity"],
+  profileId: ProfileId,
+  date: string,
+  direction: string,
+  minutes: number,
+  completedDelta = 0,
+): DashboardState["activity"] => {
+  if (minutes <= 0 && completedDelta === 0) return activity;
+  const next = [...activity];
+  const index = next.findIndex(
+    (record) =>
+      record.profileId === profileId &&
+      record.date === date &&
+      record.direction === direction,
+  );
+  if (index >= 0) {
+    const record = next[index];
+    next[index] = {
+      ...record,
+      completedActions: Math.max(0, record.completedActions + completedDelta),
+      focusMinutes: Math.max(0, record.focusMinutes + minutes),
+      plannedMinutes: Math.max(
+        record.plannedMinutes,
+        record.focusMinutes + minutes,
+      ),
+    };
+    return next;
+  }
+  next.push({
+    id: makeId(),
+    profileId,
+    date,
+    direction,
+    completedActions: Math.max(0, completedDelta),
+    focusMinutes: Math.max(0, minutes),
+    plannedMinutes: Math.max(0, minutes),
+  });
+  return next;
+};
+
+const bankSessionMinutes = (
+  previous: DashboardState,
+  profileId: ProfileId,
+): DashboardState => {
+  const profile = previous.profiles[profileId];
+  const session = profile.workSession;
+  if (session.status !== "active") return previous;
+  const date = session.date ?? todayKey();
+  const elapsed = sessionElapsedMs(session);
+  const minutes = Math.floor(elapsed / 60_000);
+  const remainder = elapsed % 60_000;
+  return {
+    ...previous,
+    activity: addFocusMinutes(
+      previous.activity,
+      profileId,
+      date,
+      profile.direction,
+      minutes,
+    ),
+    profiles: {
+      ...previous.profiles,
+      [profileId]: {
+        ...profile,
+        workSession: {
+          ...session,
+          status: "paused",
+          startedAt: null,
+          accumulatedMs: remainder,
+          date,
+        },
+      },
+    },
+  };
+};
 
 export const DashboardProvider = ({ children }: { children: ReactNode }) => {
   const [state, setState] = useState<DashboardState>(() => loadState());
@@ -140,59 +231,270 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
             },
           };
         }),
-      toggleAction: (actionId) => {
-        const action = state.actions.find((item) => item.id === actionId);
-        if (!action) {
-          return false;
-        }
-        const completed = !action.completed;
-        setState((previous) => {
-          const nextActivity = [...previous.activity];
-          const recordIndex = nextActivity.findIndex(
-            (record) =>
-              record.profileId === action.profileId &&
-              record.date === action.date &&
-              record.direction === action.direction,
-          );
-          const delta = completed ? 1 : -1;
-          if (recordIndex >= 0) {
-            const record = nextActivity[recordIndex];
-            nextActivity[recordIndex] = {
-              ...record,
-              completedActions: Math.max(0, record.completedActions + delta),
-              focusMinutes: Math.max(
-                0,
-                record.focusMinutes + delta * action.estimateMinutes,
-              ),
-            };
-          } else if (completed) {
-            nextActivity.push({
+      updateDailyGoalMinutes: (minutes) =>
+        setState((previous) => ({
+          ...previous,
+          profiles: {
+            ...previous.profiles,
+            [activeProfileId]: {
+              ...previous.profiles[activeProfileId],
+              dailyGoalMinutes: Math.min(480, Math.max(15, Math.round(minutes))),
+            },
+          },
+        })),
+      startWork: () => {
+        const date = todayKey();
+        const profile = state.profiles[activeProfileId];
+        const roadmap = state.roadmaps.find(
+          (item) =>
+            item.ownerId === activeProfileId && item.status === "active",
+        );
+        const currentStage = roadmap?.stages.find(
+          (stage) => stage.status === "current",
+        );
+        const existingRoadmapIds = new Set(
+          state.actions
+            .filter(
+              (action) =>
+                action.profileId === activeProfileId &&
+                action.date === date &&
+                action.roadmapActionId,
+            )
+            .map((action) => action.roadmapActionId),
+        );
+        const freshActions: TodayAction[] = [];
+        currentStage?.actions
+          .filter((action) => !action.completed)
+          .forEach((action) => {
+            if (existingRoadmapIds.has(action.id)) return;
+            freshActions.push({
               id: makeId(),
-              profileId: action.profileId,
-              date: action.date,
-              direction: action.direction,
-              completedActions: 1,
-              focusMinutes: action.estimateMinutes,
-              plannedMinutes: action.estimateMinutes,
+              profileId: activeProfileId,
+              roadmapActionId: action.id,
+              title: action.title,
+              direction: profile.direction,
+              estimateMinutes: Math.max(
+                15,
+                Math.round(action.minimumMinutes / 4) || 30,
+              ),
+              date,
+              completed: false,
+              evidence: null,
             });
-          }
+          });
+
+        setState((previous) => {
+          const current = previous.profiles[activeProfileId];
+          const session = current.workSession;
+          const sameDay = session.date === date;
+          const nextSession =
+            sameDay && session.status === "paused"
+              ? {
+                  ...session,
+                  status: "active" as const,
+                  startedAt: new Date().toISOString(),
+                  date,
+                }
+              : {
+                  status: "active" as const,
+                  startedAt: new Date().toISOString(),
+                  accumulatedMs: sameDay ? session.accumulatedMs : 0,
+                  date,
+                };
+          const alreadyIds = new Set(
+            previous.actions
+              .filter(
+                (action) =>
+                  action.profileId === activeProfileId && action.date === date,
+              )
+              .map((action) => action.roadmapActionId)
+              .filter(Boolean),
+          );
+          const toAdd = freshActions.filter(
+            (action) =>
+              !action.roadmapActionId || !alreadyIds.has(action.roadmapActionId),
+          );
+          return {
+            ...previous,
+            actions: [...previous.actions, ...toAdd],
+            profiles: {
+              ...previous.profiles,
+              [activeProfileId]: {
+                ...current,
+                workSession: nextSession,
+              },
+            },
+          };
+        });
+        return { createdActions: freshActions.length };
+      },
+      pauseWorkSession: () =>
+        setState((previous) => bankSessionMinutes(previous, activeProfileId)),
+      resumeWork: () =>
+        setState((previous) => {
+          const profile = previous.profiles[activeProfileId];
+          const date = todayKey();
+          return {
+            ...previous,
+            profiles: {
+              ...previous.profiles,
+              [activeProfileId]: {
+                ...profile,
+                workSession: {
+                  status: "active",
+                  startedAt: new Date().toISOString(),
+                  accumulatedMs:
+                    profile.workSession.date === date
+                      ? profile.workSession.accumulatedMs
+                      : 0,
+                  date,
+                },
+              },
+            },
+          };
+        }),
+      pauseWorkDay: (reason) =>
+        setState((previous) => {
+          const banked = bankSessionMinutes(previous, activeProfileId);
+          const date = todayKey();
+          const pause: ProgressPause = {
+            id: makeId(),
+            profileId: activeProfileId,
+            startDate: date,
+            endDate: date,
+            reason: reason.trim(),
+            createdAt: new Date().toISOString(),
+          };
+          return {
+            ...banked,
+            pauses: [...banked.pauses, pause],
+            profiles: {
+              ...banked.profiles,
+              [activeProfileId]: {
+                ...banked.profiles[activeProfileId],
+                workSession: idleWorkSession(),
+              },
+            },
+          };
+        }),
+      completeAction: (actionId, evidenceInput) => {
+        const action = state.actions.find((item) => item.id === actionId);
+        if (!action || action.completed) return false;
+        const evidence: TaskEvidence = {
+          comment: evidenceInput.comment.trim(),
+          screenshotDataUrl: evidenceInput.screenshotDataUrl,
+          completedAt: new Date().toISOString(),
+        };
+        if (!evidence.comment && !evidence.screenshotDataUrl) return false;
+        setState((previous) => {
+          const target = previous.actions.find((item) => item.id === actionId);
+          if (!target || target.completed) return previous;
           return {
             ...previous,
             actions: previous.actions.map((item) =>
-              item.id === actionId ? { ...item, completed } : item,
+              item.id === actionId
+                ? { ...item, completed: true, evidence }
+                : item,
             ),
-            activity: nextActivity,
-            commitments: action.commitmentId
+            activity: addFocusMinutes(
+              previous.activity,
+              target.profileId,
+              target.date,
+              target.direction,
+              target.estimateMinutes,
+              1,
+            ),
+            commitments: target.commitmentId
               ? previous.commitments.map((item) =>
-                  item.id === action.commitmentId
-                    ? { ...item, completed }
+                  item.id === target.commitmentId
+                    ? { ...item, completed: true }
                     : item,
                 )
               : previous.commitments,
+            roadmaps: target.roadmapActionId
+              ? previous.roadmaps.map((roadmap) => {
+                  if (
+                    roadmap.ownerId !== target.profileId ||
+                    roadmap.status !== "active"
+                  ) {
+                    return roadmap;
+                  }
+                  return {
+                    ...roadmap,
+                    updatedAt: new Date().toISOString(),
+                    stages: roadmap.stages.map((stage) => ({
+                      ...stage,
+                      actions: stage.actions.map((stageAction) =>
+                        stageAction.id === target.roadmapActionId
+                          ? {
+                              ...stageAction,
+                              completed: true,
+                              evidence,
+                            }
+                          : stageAction,
+                      ),
+                    })),
+                  };
+                })
+              : previous.roadmaps,
           };
         });
-        return completed;
+        return true;
       },
+      uncompleteAction: (actionId) =>
+        setState((previous) => {
+          const target = previous.actions.find((item) => item.id === actionId);
+          if (!target || !target.completed) return previous;
+          return {
+            ...previous,
+            actions: previous.actions.map((item) =>
+              item.id === actionId
+                ? { ...item, completed: false, evidence: null }
+                : item,
+            ),
+            activity: addFocusMinutes(
+              previous.activity,
+              target.profileId,
+              target.date,
+              target.direction,
+              -target.estimateMinutes,
+              -1,
+            ),
+            commitments: target.commitmentId
+              ? previous.commitments.map((item) =>
+                  item.id === target.commitmentId
+                    ? { ...item, completed: false }
+                    : item,
+                )
+              : previous.commitments,
+            roadmaps: target.roadmapActionId
+              ? previous.roadmaps.map((roadmap) => {
+                  if (
+                    roadmap.ownerId !== target.profileId ||
+                    roadmap.status !== "active"
+                  ) {
+                    return roadmap;
+                  }
+                  return {
+                    ...roadmap,
+                    updatedAt: new Date().toISOString(),
+                    stages: roadmap.stages.map((stage) => ({
+                      ...stage,
+                      actions: stage.actions.map((stageAction) =>
+                        stageAction.id === target.roadmapActionId
+                          ? {
+                              ...stageAction,
+                              completed: false,
+                              evidence: null,
+                            }
+                          : stageAction,
+                      ),
+                    })),
+                  };
+                })
+              : previous.roadmaps,
+          };
+        }),
       sendMessage: (body) => {
         const message: Message = {
           id: makeId(),

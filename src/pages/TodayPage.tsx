@@ -1,5 +1,6 @@
 import { format, startOfWeek } from "date-fns";
 import { ArrowRight, PauseCircle, Quote } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -12,6 +13,7 @@ import {
   summarizeActivity,
 } from "../analytics";
 import { PartnerCard } from "../components/PartnerCard";
+import { PauseWorkDialog } from "../components/PauseWorkDialog";
 import { TodayActions } from "../components/TodayActions";
 import { TopBar } from "../components/TopBar";
 import { WeeklyActivityChart } from "../components/WeeklyActivityChart";
@@ -19,8 +21,18 @@ import { WeeklyFocusCard } from "../components/WeeklyFocusCard";
 import { useDashboard } from "../state/DashboardContext";
 
 export const TodayPage = () => {
-  const { state, activeProfileId, toggleAction } = useDashboard();
+  const {
+    state,
+    activeProfileId,
+    startWork,
+    pauseWorkSession,
+    resumeWork,
+    pauseWorkDay,
+    completeAction,
+    uncompleteAction,
+  } = useDashboard();
   const profile = state.profiles[activeProfileId];
+  const [pauseOpen, setPauseOpen] = useState(false);
   const activeRoadmap = state.roadmaps.find(
     (roadmap) =>
       roadmap.ownerId === activeProfileId && roadmap.status === "active",
@@ -52,20 +64,10 @@ export const TodayPage = () => {
     weekActivity,
     pausedDays,
     listRangeDayKeys(range),
+    profile.dailyGoalMinutes,
   );
   const todayPaused = isDateInPauses(todayKey, state.pauses, activeProfileId);
-
-  const handleToggle = (actionId: string) => {
-    const completed = toggleAction(actionId);
-    const action = actions.find((item) => item.id === actionId);
-    toast(completed ? "Действие выполнено" : "Отметка снята", {
-      description: action?.title,
-      action: {
-        label: "Отменить",
-        onClick: () => toggleAction(actionId),
-      },
-    });
-  };
+  const session = profile.workSession;
 
   return (
     <div className="space-y-4">
@@ -118,18 +120,44 @@ export const TodayPage = () => {
             totalCommitments={commitments.length}
             plannedMinutes={profile.plannedMinutes}
             actualMinutes={summary.focusMinutes}
-            onContinue={() =>
+            dailyGoalMinutes={profile.dailyGoalMinutes}
+            workSession={session}
+            onStartWork={() => {
+              const { createdActions } = startWork();
+              toast.success("Работа началась", {
+                description:
+                  createdActions > 0
+                    ? `Добавлено задач с текущего этапа: ${createdActions}`
+                    : "Таймер запущен. Задачи на сегодня уже были.",
+              });
               document
                 .getElementById("today-actions")
-                ?.scrollIntoView({ behavior: "smooth", block: "center" })
-            }
+                ?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }}
+            onOpenPause={() => setPauseOpen(true)}
+            onResumeWork={() => {
+              resumeWork();
+              toast.message("Сессия продолжена");
+            }}
           />
         </div>
         <div className="lg:col-span-4">
           <PartnerCard />
         </div>
         <div id="today-actions" className="lg:col-span-7">
-          <TodayActions actions={actions} onToggle={handleToggle} />
+          <TodayActions
+            actions={actions}
+            workActive={session.status === "active"}
+            onComplete={(actionId, evidence) => {
+              const ok = completeAction(actionId, evidence);
+              if (ok) toast.success("Задача завершена с подтверждением");
+              else toast.error("Нужен комментарий или скриншот");
+            }}
+            onUncomplete={(actionId) => {
+              uncompleteAction(actionId);
+              toast("Отметка снята");
+            }}
+          />
         </div>
         <div className="lg:col-span-5">
           <WeeklyActivityChart
@@ -182,6 +210,23 @@ export const TodayPage = () => {
           </Link>
         </section>
       </div>
+
+      <PauseWorkDialog
+        open={pauseOpen}
+        onOpenChange={setPauseOpen}
+        onPauseSession={() => {
+          pauseWorkSession();
+          toast.message("Сессия на паузе", {
+            description: "Минуты до паузы учтены в фокусе дня.",
+          });
+        }}
+        onPauseDay={(reason) => {
+          pauseWorkDay(reason);
+          toast.success("Пауза на сегодня", {
+            description: "День не снизит регулярность.",
+          });
+        }}
+      />
     </div>
   );
 };

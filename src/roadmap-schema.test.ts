@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultDashboardState } from "./demo-v3";
+import { defaultDashboardState } from "./seed-state";
 import {
   activateRoadmap,
   parseRoadmapJson,
@@ -76,7 +76,7 @@ describe("V2 migration", () => {
       weeklyReviews: [],
       commitments: [],
     });
-    expect(result.schemaVersion).toBe(5);
+    expect(result.schemaVersion).toBe(7);
     expect(result.profiles.ivan.name).toBe("Иван");
     expect(result.actions.map((item) => item.direction)).toEqual(["DevOps"]);
     expect(result.activity.map((item) => item.direction)).toEqual(["DevOps"]);

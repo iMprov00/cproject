@@ -1,4 +1,4 @@
-import { defaultDashboardState } from "./demo-v3";
+import { defaultDashboardState } from "./seed-state";
 import { normalizeNotificationSettings } from "./notification-defaults";
 import type {
   DashboardState,
@@ -6,9 +6,13 @@ import type {
   ProfileId,
   RoadmapDocument,
   RoadmapStatus,
+  WorkSession,
 } from "./types";
+import { idleWorkSession } from "./work-session";
 
-const STORAGE_KEY = "vector-dashboard-v5";
+const STORAGE_KEY = "vector-dashboard-v7";
+const V6_STORAGE_KEY = "vector-dashboard-v6";
+const V5_STORAGE_KEY = "vector-dashboard-v5";
 const V4_STORAGE_KEY = "vector-dashboard-v4";
 const V3_STORAGE_KEY = "vector-dashboard-v3";
 const V2_STORAGE_KEY = "vector-dashboard-v2";
@@ -26,15 +30,37 @@ const remapProfileId = (value: unknown): ProfileId => {
   return "maxim";
 };
 
+const normalizeWorkSession = (value: unknown): WorkSession => {
+  if (!isRecord(value)) return idleWorkSession();
+  const status =
+    value.status === "active" || value.status === "paused" || value.status === "idle"
+      ? value.status
+      : "idle";
+  return {
+    status,
+    startedAt: typeof value.startedAt === "string" ? value.startedAt : null,
+    accumulatedMs:
+      typeof value.accumulatedMs === "number" && value.accumulatedMs >= 0
+        ? value.accumulatedMs
+        : 0,
+    date: typeof value.date === "string" ? value.date : null,
+  };
+};
+
 const withProfileDefaults = (profile: ProfileData): ProfileData => ({
   ...profile,
   avatarUrl: profile.avatarUrl ?? null,
+  dailyGoalMinutes:
+    typeof profile.dailyGoalMinutes === "number" && profile.dailyGoalMinutes > 0
+      ? Math.min(480, Math.round(profile.dailyGoalMinutes))
+      : 60,
+  workSession: normalizeWorkSession(profile.workSession),
   notifications: normalizeNotificationSettings(profile.notifications),
 });
 
 const normalizeState = (value: DashboardState): DashboardState => ({
   ...value,
-  schemaVersion: 5,
+  schemaVersion: 7,
   pauses: Array.isArray(value.pauses) ? value.pauses : [],
   profiles: {
     maxim: withProfileDefaults(value.profiles.maxim),
@@ -44,7 +70,7 @@ const normalizeState = (value: DashboardState): DashboardState => ({
 
 const isCurrentState = (value: unknown): value is DashboardState =>
   isRecord(value) &&
-  (value.schemaVersion === 4 || value.schemaVersion === 5) &&
+  value.schemaVersion === 7 &&
   isRecord(value.profiles) &&
   isRecord(value.profiles.maxim) &&
   isRecord(value.profiles.ivan) &&
@@ -54,6 +80,18 @@ const isCurrentState = (value: unknown): value is DashboardState =>
   Array.isArray(value.activity) &&
   Array.isArray(value.messages) &&
   Array.isArray(value.weeklyReviews);
+
+const professionalDirections = new Set([
+  "DevOps",
+  "Linux",
+  "Сети",
+  "Docker",
+  "GameDev",
+  "C#",
+  "Unity",
+  "Playtest",
+  "Практика",
+]);
 
 const migrateProfileIdsInState = (value: unknown): DashboardState => {
   const next = cloneDefaultState();
@@ -113,81 +151,17 @@ const migrateProfileIdsInState = (value: unknown): DashboardState => {
     }
   }
 
-  const remapEntity = <T extends { profileId?: ProfileId; ownerId?: ProfileId; senderId?: ProfileId; recipientId?: ProfileId; proposedBy?: ProfileId }>(
-    item: T,
-  ): T => {
-    const result = { ...item };
-    if ("profileId" in result && result.profileId !== undefined) {
-      result.profileId = remapProfileId(result.profileId);
-    }
-    if ("ownerId" in result && result.ownerId !== undefined) {
-      result.ownerId = remapProfileId(result.ownerId);
-    }
-    if ("senderId" in result && result.senderId !== undefined) {
-      result.senderId = remapProfileId(result.senderId);
-    }
-    if ("recipientId" in result && result.recipientId !== undefined) {
-      result.recipientId = remapProfileId(result.recipientId);
-    }
-    if ("proposedBy" in result && result.proposedBy !== undefined) {
-      result.proposedBy = remapProfileId(result.proposedBy);
-    }
-    return result;
-  };
-
-  if (Array.isArray(value.roadmaps)) {
-    next.roadmaps = (value.roadmaps as RoadmapDocument[]).map((item) =>
-      remapEntity({ ...item, ownerId: remapProfileId(item.ownerId) }),
-    );
-  }
-  if (Array.isArray(value.callProposals)) {
-    next.callProposals = (
-      value.callProposals as DashboardState["callProposals"]
-    ).map(remapEntity);
-  }
-  if (Array.isArray(value.pauses)) {
-    next.pauses = (value.pauses as DashboardState["pauses"]).map(remapEntity);
-  }
-  if (Array.isArray(value.commitments)) {
-    next.commitments = (
-      value.commitments as DashboardState["commitments"]
-    ).map(remapEntity);
-  }
-  if (Array.isArray(value.actions)) {
-    next.actions = (value.actions as DashboardState["actions"])
-      .filter((action) => professionalDirections.has(action.direction))
-      .map(remapEntity);
-  }
-  if (Array.isArray(value.activity)) {
-    next.activity = (value.activity as DashboardState["activity"])
-      .filter((record) => professionalDirections.has(record.direction))
-      .map(remapEntity);
-  }
-  if (Array.isArray(value.messages)) {
-    next.messages = (value.messages as DashboardState["messages"]).map(
-      remapEntity,
-    );
-  }
-  if (Array.isArray(value.weeklyReviews)) {
-    next.weeklyReviews = (
-      value.weeklyReviews as DashboardState["weeklyReviews"]
-    ).map(remapEntity);
-  }
-
+  // Старые демо-roadmaps и фейковая активность не переносим.
+  next.roadmaps = cloneDefaultState().roadmaps;
+  next.callProposals = [];
+  next.pauses = [];
+  next.commitments = cloneDefaultState().commitments;
+  next.actions = [];
+  next.activity = [];
+  next.messages = [];
+  next.weeklyReviews = [];
   return normalizeState(next);
 };
-
-const professionalDirections = new Set([
-  "DevOps",
-  "Linux",
-  "Сети",
-  "Docker",
-  "GameDev",
-  "C#",
-  "Unity",
-  "Playtest",
-  "Практика",
-]);
 
 const migrateLegacyRoadmap = (
   profileId: ProfileId,
@@ -226,7 +200,7 @@ const migrateLegacyRoadmap = (
         : [],
     }));
   if (!stages.length) return null;
-  const now = new Date().toISOString();
+  const stamp = new Date().toISOString();
   return {
     schemaVersion: 1,
     id: `migrated-${profileId}-${Date.now()}`,
@@ -240,8 +214,8 @@ const migrateLegacyRoadmap = (
           : "GameDev",
     description: "Roadmap перенесён из предыдущей версии CProject.",
     status: "active",
-    createdAt: now,
-    updatedAt: now,
+    createdAt: stamp,
+    updatedAt: stamp,
     stages,
   };
 };
@@ -302,11 +276,72 @@ export const migrateV2State = (value: unknown): DashboardState => {
             : legacyProfiles[profileId];
         return migrateLegacyRoadmap(profileId, raw);
       })
-      .filter((roadmap): roadmap is RoadmapDocument => roadmap !== null);
+      .filter((item): item is RoadmapDocument => item !== null);
     if (migrated.length === 2) next.roadmaps = migrated;
   }
   next.callProposals = [];
   next.pauses = [];
+  return normalizeState(next);
+};
+
+/** v6 → v7: keep content, add dailyGoalMinutes + workSession. */
+const migratePreserveContent = (value: unknown): DashboardState => {
+  const next = cloneDefaultState();
+  if (!isRecord(value)) return next;
+
+  next.activeProfileId = remapProfileId(value.activeProfileId);
+  if (value.theme === "dark" || value.theme === "light") next.theme = value.theme;
+
+  if (isRecord(value.profiles)) {
+    for (const profileId of ["maxim", "ivan"] as const) {
+      const raw = value.profiles[profileId];
+      if (!isRecord(raw)) continue;
+      next.profiles[profileId] = withProfileDefaults({
+        ...next.profiles[profileId],
+        ...(typeof raw.name === "string" ? { name: raw.name } : {}),
+        ...(typeof raw.direction === "string" ? { direction: raw.direction } : {}),
+        ...(typeof raw.weeklyResult === "string"
+          ? { weeklyResult: raw.weeklyResult }
+          : {}),
+        ...(typeof raw.plannedMinutes === "number"
+          ? { plannedMinutes: raw.plannedMinutes }
+          : {}),
+        ...(typeof raw.dailyGoalMinutes === "number"
+          ? { dailyGoalMinutes: raw.dailyGoalMinutes }
+          : {}),
+        ...(typeof raw.motivation === "string" ? { motivation: raw.motivation } : {}),
+        avatarUrl: typeof raw.avatarUrl === "string" ? raw.avatarUrl : null,
+        notifications: normalizeNotificationSettings(raw.notifications),
+        workSession: normalizeWorkSession(raw.workSession),
+      });
+    }
+  }
+
+  if (Array.isArray(value.roadmaps)) {
+    next.roadmaps = value.roadmaps as DashboardState["roadmaps"];
+  }
+  if (Array.isArray(value.commitments)) {
+    next.commitments = value.commitments as DashboardState["commitments"];
+  }
+  if (Array.isArray(value.actions)) {
+    next.actions = value.actions as DashboardState["actions"];
+  }
+  if (Array.isArray(value.activity)) {
+    next.activity = value.activity as DashboardState["activity"];
+  }
+  if (Array.isArray(value.messages)) {
+    next.messages = value.messages as DashboardState["messages"];
+  }
+  if (Array.isArray(value.weeklyReviews)) {
+    next.weeklyReviews = value.weeklyReviews as DashboardState["weeklyReviews"];
+  }
+  if (Array.isArray(value.pauses)) {
+    next.pauses = value.pauses as DashboardState["pauses"];
+  }
+  if (Array.isArray(value.callProposals)) {
+    next.callProposals = value.callProposals as DashboardState["callProposals"];
+  }
+
   return normalizeState(next);
 };
 
@@ -332,12 +367,18 @@ export const loadState = (): DashboardState => {
         ? normalizeState(parsed)
         : { ...cloneDefaultState(), theme: getSystemTheme() };
     }
+
+    const v6Raw = window.localStorage.getItem(V6_STORAGE_KEY);
+    if (v6Raw) {
+      return migratePreserveContent(JSON.parse(v6Raw) as unknown);
+    }
+    const v5Raw = window.localStorage.getItem(V5_STORAGE_KEY);
+    if (v5Raw) {
+      return migrateProfileIdsInState(JSON.parse(v5Raw) as unknown);
+    }
     const v4Raw = window.localStorage.getItem(V4_STORAGE_KEY);
     if (v4Raw) {
-      const parsed = JSON.parse(v4Raw) as unknown;
-      return isCurrentState(parsed)
-        ? normalizeState(parsed)
-        : migrateProfileIdsInState(parsed);
+      return migrateProfileIdsInState(JSON.parse(v4Raw) as unknown);
     }
     const v3Raw = window.localStorage.getItem(V3_STORAGE_KEY);
     if (v3Raw) {
@@ -371,6 +412,8 @@ export const resetState = (): DashboardState => {
   }
   try {
     window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(V6_STORAGE_KEY);
+    window.localStorage.removeItem(V5_STORAGE_KEY);
     window.localStorage.removeItem(V4_STORAGE_KEY);
     window.localStorage.removeItem(V3_STORAGE_KEY);
     window.localStorage.removeItem(V2_STORAGE_KEY);

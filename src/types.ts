@@ -31,15 +31,37 @@ export interface NotificationSettings {
   notifyOnMessages: boolean;
 }
 
+/** Proof that a task was finished — comment (incl. git link) and/or screenshot. */
+export interface TaskEvidence {
+  comment: string;
+  screenshotDataUrl: string | null;
+  completedAt: string;
+}
+
+export type WorkSessionStatus = "idle" | "active" | "paused";
+
+export interface WorkSession {
+  status: WorkSessionStatus;
+  /** ISO timestamp when the current active segment started. */
+  startedAt: string | null;
+  /** Banked ms from previous active segments today. */
+  accumulatedMs: number;
+  /** Local date key (yyyy-MM-dd) the session belongs to. */
+  date: string | null;
+}
+
 export interface TodayAction {
   id: string;
   profileId: ProfileId;
   commitmentId?: string;
+  /** Link to a RoadmapAction.id when generated from the current stage. */
+  roadmapActionId?: string;
   title: string;
   direction: string;
   estimateMinutes: number;
   date: string;
   completed: boolean;
+  evidence?: TaskEvidence | null;
 }
 
 export interface RoadmapAction {
@@ -48,6 +70,7 @@ export interface RoadmapAction {
   description?: string;
   minimumMinutes: number;
   completed: boolean;
+  evidence?: TaskEvidence | null;
 }
 
 export interface RoadmapStage {
@@ -98,9 +121,15 @@ export interface ProfileData {
   direction: string;
   weeklyResult: string;
   plannedMinutes: number;
+  /**
+   * Minutes of focus needed in a day for that day to count in regularity.
+   * Set in settings by the user.
+   */
+  dailyGoalMinutes: number;
   motivation: string;
   avatarUrl: string | null;
   notifications: NotificationSettings;
+  workSession: WorkSession;
 }
 
 export interface CallProposal {
@@ -147,7 +176,7 @@ export interface ProgressPause {
 }
 
 export interface DashboardState {
-  schemaVersion: 5;
+  schemaVersion: 7;
   activeProfileId: ProfileId;
   theme: ThemeMode;
   profiles: Record<ProfileId, ProfileData>;

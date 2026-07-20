@@ -31,16 +31,19 @@ export const formatProfileName = (
   return names[profileId][grammaticalCase];
 };
 
-const MAX_AVATAR_BYTES = 5_000_000;
+const MAX_IMAGE_BYTES = 5_000_000;
 
-export const readAvatarFile = (file: File): Promise<string> =>
+export const readImageFile = (
+  file: File,
+  maxBytes = MAX_IMAGE_BYTES,
+): Promise<string> =>
   new Promise((resolve, reject) => {
     if (!file.type.startsWith("image/")) {
       reject(new Error("Выберите файл изображения"));
       return;
     }
-    if (file.size > MAX_AVATAR_BYTES) {
-      reject(new Error("Аватар не больше 5 МБ"));
+    if (file.size > maxBytes) {
+      reject(new Error(`Файл не больше ${Math.round(maxBytes / 1_000_000)} МБ`));
       return;
     }
     const reader = new FileReader();
@@ -51,3 +54,6 @@ export const readAvatarFile = (file: File): Promise<string> =>
     reader.onerror = () => reject(new Error("Не удалось прочитать файл"));
     reader.readAsDataURL(file);
   });
+
+export const readAvatarFile = (file: File): Promise<string> =>
+  readImageFile(file, MAX_IMAGE_BYTES);

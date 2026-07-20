@@ -39,7 +39,7 @@ export const Roadmap = ({ items }: RoadmapProps) => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-xl font-semibold text-[var(--text)]">Roadmap</h3>
         <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 text-xs text-[var(--muted)]">
-          Демонстрационный маршрут
+          {items.length} этапов
         </span>
       </div>
       <p className="mt-2 text-sm text-[var(--muted)]">
@@ -138,6 +138,11 @@ export const Roadmap = ({ items }: RoadmapProps) => {
                               className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3"
                             >
                               <span className="text-[var(--text)]">{action.title}</span>
+                              {action.description ? (
+                                <span className="mt-1 block text-xs leading-relaxed">
+                                  {action.description}
+                                </span>
+                              ) : null}
                               <span className="mt-1 block text-xs">
                                 Минимум: {formatMinutes(action.minimumMinutes)}
                               </span>

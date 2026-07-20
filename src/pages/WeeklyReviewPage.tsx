@@ -62,6 +62,7 @@ export const WeeklyReviewPage = () => {
     filterActivity(state.activity, activeProfileId, range, "all"),
     pausedDays,
     listRangeDayKeys(range),
+    state.profiles[activeProfileId].dailyGoalMinutes,
   );
   const commitments = state.commitments.filter(
     (item) => item.profileId === activeProfileId,

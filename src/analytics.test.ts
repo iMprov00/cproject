@@ -111,4 +111,25 @@ describe("progress pauses", () => {
     expect(summary.activeDays).toBe(2);
     expect(summary.regularity).toBe(50);
   });
+
+  it("counts a day only when focus minutes reach the daily goal", () => {
+    const summary = summarizeActivity(
+      [
+        {
+          id: "short",
+          profileId: "maxim",
+          date: "2026-07-20",
+          direction: "DevOps",
+          completedActions: 1,
+          focusMinutes: 30,
+          plannedMinutes: 60,
+        },
+      ],
+      new Set(),
+      ["2026-07-20"],
+      60,
+    );
+    expect(summary.activeDays).toBe(0);
+    expect(summary.regularity).toBe(0);
+  });
 });

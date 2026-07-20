@@ -164,19 +164,23 @@ export const summarizeActivity = (
   records: ActivityRecord[],
   pausedDays: Set<string> = new Set(),
   rangeDays?: string[],
+  dailyGoalMinutes = 1,
 ) => {
   const dayKeys =
     rangeDays ??
     [...new Set(records.map((record) => record.date))].sort();
   const countableDays = dayKeys.filter((day) => !pausedDays.has(day));
-  const activeDays = new Set(
-    records
-      .filter(
-        (record) =>
-          record.completedActions > 0 && !pausedDays.has(record.date),
-      )
-      .map((record) => record.date),
-  ).size;
+  const minutesByDay = new Map<string, number>();
+  records.forEach((record) => {
+    if (pausedDays.has(record.date)) return;
+    minutesByDay.set(
+      record.date,
+      (minutesByDay.get(record.date) ?? 0) + record.focusMinutes,
+    );
+  });
+  const activeDays = [...minutesByDay.entries()].filter(
+    ([, minutes]) => minutes >= dailyGoalMinutes,
+  ).length;
   const completedActions = records.reduce(
     (sum, record) => sum + record.completedActions,
     0,

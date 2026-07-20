@@ -11,6 +11,7 @@ export const SettingsPage = () => {
     toggleTheme,
     setAvatar,
     updateNotifications,
+    updateDailyGoalMinutes,
     logout,
     resetDemo,
   } = useDashboard();
@@ -29,7 +30,7 @@ export const SettingsPage = () => {
     <div className="space-y-4">
       <TopBar
         title="Настройки"
-        description="Аватар, уведомления, тема и локальные данные CProject."
+        description="Аватар, порог дня, уведомления, тема и локальные данные CProject."
       />
       <SettingsSection
         theme={state.theme}
@@ -37,13 +38,15 @@ export const SettingsPage = () => {
         avatarUrl={profile.avatarUrl}
         notifications={profile.notifications}
         previewBody={previewBody}
+        dailyGoalMinutes={profile.dailyGoalMinutes}
         onToggleTheme={toggleTheme}
         onSetAvatar={setAvatar}
         onUpdateNotifications={updateNotifications}
+        onUpdateDailyGoalMinutes={updateDailyGoalMinutes}
         onLogout={logout}
         onResetDemo={() => {
           resetDemo();
-          toast.success("Демо-данные восстановлены");
+          toast.success("Начальное состояние восстановлено");
         }}
       />
     </div>
